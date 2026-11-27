@@ -71,4 +71,19 @@ object RotationUtil {
         val yawDiff = kotlin.math.abs(Mth.wrapDegrees(rotToTarget.yaw - baseRotation.yaw))
         return yawDiff <= fov
     }
+
+    fun isFacingEntity(source: net.minecraft.world.entity.LivingEntity, destination: Entity, maxAngleDeg: Double = 90.0): Boolean {
+        val diffX = destination.x - source.x
+        val diffZ = destination.z - source.z
+        val dist = sqrt(diffX * diffX + diffZ * diffZ)
+        if (dist < 1e-4) return true
+
+        val yawRad = Math.toRadians(source.yHeadRot.toDouble())
+        val lookX = -kotlin.math.sin(yawRad)
+        val lookZ = kotlin.math.cos(yawRad)
+
+        val dot = (lookX * diffX + lookZ * diffZ) / dist
+        val minDot = kotlin.math.cos(Math.toRadians(maxAngleDeg))
+        return dot >= minDot
+    }
 }

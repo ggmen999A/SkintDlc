@@ -52,7 +52,10 @@ void main() {
         fragColor = sd_render(gradientColor, BorderColor, dist, BorderWidth);
     } else if (rectType == 1) {
         vec4 texColor = texture(uTexture, clamp(TexCoord, 0.0, 1.0));
-        vec4 baseColor = mix(texColor, gradientColor, Mix);
+        vec4 baseColor = texColor * gradientColor;
+        if (Mix > 0.0) {
+            baseColor = mix(baseColor, gradientColor, Mix);
+        }
         baseColor.a *= Alpha;
         fragColor = sd_render(baseColor, BorderColor, dist, BorderWidth);
     } else {

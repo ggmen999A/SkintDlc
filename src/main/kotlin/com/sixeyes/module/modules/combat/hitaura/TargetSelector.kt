@@ -1,8 +1,12 @@
 package com.sixeyes.module.modules.combat.hitaura
 
+import com.sixeyes.module.modules.other.HealthResolverModule
+
 import com.sixeyes.client.extensions.inGame
 import com.sixeyes.client.extensions.mc
+import com.sixeyes.client.friend.FriendManager
 import com.sixeyes.client.util.rotation.RotationUtil
+import com.sixeyes.module.modules.combat.AntiBotModule
 import com.sixeyes.module.modules.combat.HitAuraModule.TargetMode
 import com.sixeyes.module.modules.combat.HitAuraModule.TargetPriority
 import net.minecraft.world.entity.AgeableMob
@@ -100,6 +104,7 @@ class TargetSelector {
         if (!entity.isAlive || entity.isRemoved || entity.health <= 0.0f) return false
         if (entity is ArmorStand) return false
         if (entity.isSpectator) return false
+        if (entity is Player && AntiBotModule.isBot(entity)) return false
 
         if (!throughWalls && !localPlayer.hasLineOfSight(entity)) {
             return false
@@ -112,6 +117,7 @@ class TargetSelector {
         val matchesType = when (entity) {
             is Player -> {
                 if (!allowedTargets.contains("Players")) false
+                else if (FriendManager.isFriend(entity)) false
                 else if (isNaked(entity) && !allowedTargets.contains("Naked")) false
                 else true
             }
@@ -142,7 +148,7 @@ class TargetSelector {
             RotationUtil.getDistanceToBox(a).compareTo(RotationUtil.getDistanceToBox(b))
         }
         private val HEALTH = Comparator<LivingEntity> { a, b ->
-            (a.health + a.absorptionAmount).compareTo(b.health + b.absorptionAmount)
+            HealthResolverModule.getTotalHealth(a).compareTo(HealthResolverModule.getTotalHealth(b))
         }
         private val FOV = Comparator<LivingEntity> { a, b ->
             RotationUtil.getFovToEntity(a).compareTo(RotationUtil.getFovToEntity(b))

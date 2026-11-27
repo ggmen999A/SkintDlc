@@ -1,6 +1,7 @@
 package com.sixeyes.module.setting
 
 import com.google.gson.JsonElement
+import com.sixeyes.client.config.ConfigManager
 import com.sixeyes.module.Module
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
@@ -29,6 +30,7 @@ sealed class Setting<T>(
     open fun set(newValue: T) {
         if (value != newValue) {
             value = newValue
+            ConfigManager.markDirty()
             listeners.forEach { it(newValue) }
         }
     }

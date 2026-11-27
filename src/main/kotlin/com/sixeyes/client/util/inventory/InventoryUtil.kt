@@ -3,7 +3,6 @@ package com.sixeyes.client.util.inventory
 import com.sixeyes.client.extensions.mc
 import com.sixeyes.client.util.movement.MoveUtil
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
-import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.tags.ItemTags
 import net.minecraft.world.InteractionHand
@@ -43,14 +42,53 @@ object InventoryUtil {
         pendingAction = null
     }
 
-    fun swapToOffhand(slot: Int) {
+    fun swapToOffhand(slot: Int, silentSwapBack: Boolean = false) {
         if (slot == -1) return
         val player = mc.player ?: return
         val gameMode = mc.gameMode ?: return
 
+        // If the item is in the hotbar (container slots 36..44), use legit vanilla 'F' offhand swap
+        if (slot in 36..44) {
+            val hotbarIdx = slot - 36
+            val oldSlot = player.inventory.selectedSlot
+
+            if (hotbarIdx != oldSlot) {
+                player.inventory.selectedSlot = hotbarIdx
+                val gm = mc.gameMode as? com.sixeyes.mixin.MultiPlayerGameModeAccessor
+                if (gm != null) {
+                    gm.invokeEnsureHasSentCarriedItem()
+                } else {
+                    player.connection.send(net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket(hotbarIdx))
+                }
+            }
+
+            player.connection.send(
+                net.minecraft.network.protocol.game.ServerboundPlayerActionPacket(
+                    net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND,
+                    net.minecraft.core.BlockPos.ZERO,
+                    net.minecraft.core.Direction.DOWN
+                )
+            )
+
+            if (silentSwapBack && hotbarIdx != oldSlot) {
+                player.inventory.selectedSlot = oldSlot
+                val gm = mc.gameMode as? com.sixeyes.mixin.MultiPlayerGameModeAccessor
+                if (gm != null) {
+                    gm.invokeEnsureHasSentCarriedItem()
+                } else {
+                    player.connection.send(net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket(oldSlot))
+                }
+            }
+            return
+        }
+
+        // For main inventory items (slots 9..35): swap using container input without illegal close packet
         val syncId = player.containerMenu.containerId
         gameMode.handleContainerInput(syncId, slot, 40, ContainerInput.SWAP, player)
-        player.connection.send(ServerboundContainerClosePacket(syncId))
+        // Never send ServerboundContainerClosePacket for inventory (syncId == 0) - causes Grim BadPackets flag
+        if (syncId != 0) {
+            player.connection.send(ServerboundContainerClosePacket(syncId))
+        }
     }
 
     fun swapSlots(from: Int, to: Int, closeInvPacket: Boolean = true) {
@@ -66,7 +104,8 @@ object InventoryUtil {
 
         val slot = if (swapSlot == to) from else to
         gameMode.handleContainerInput(syncId, slot, swapSlot, ContainerInput.SWAP, player)
-        if (closeInvPacket) {
+        // Only send close packet if an actual external container is open
+        if (closeInvPacket && syncId != 0) {
             player.connection.send(ServerboundContainerClosePacket(syncId))
         }
     }
@@ -80,8 +119,8 @@ object InventoryUtil {
     fun swapToSlot(slot: Int) {
         val player = mc.player ?: return
         if (player.inventory.selectedSlot == slot) return
-
-        player.connection.send(ServerboundSetCarriedItemPacket(slot))
+        // Silent: vanilla 26.3 syncs via ensureHasSentCarriedItem() on next use.
+        // Manual packet would duplicate -> Grim BadPacketsA.
         player.inventory.selectedSlot = slot
     }
 
@@ -112,6 +151,46 @@ object InventoryUtil {
     fun findAxeInInventory(inHotbar: Boolean): Int {
         val range = if (inHotbar) Hotbar_rad else invent_rad
         return findFirstSlot(range) { _, stack -> stack.`is`(ItemTags.AXES) }
+    }
+
+    fun getAxeTier(stack: ItemStack): Int {
+        return when {
+            stack.`is`(Items.NETHERITE_AXE) -> 6
+            stack.`is`(Items.DIAMOND_AXE) -> 5
+            stack.`is`(Items.IRON_AXE) -> 4
+            stack.`is`(Items.STONE_AXE) -> 3
+            stack.`is`(Items.WOODEN_AXE) -> 2
+            stack.`is`(Items.GOLDEN_AXE) -> 1
+            stack.`is`(ItemTags.AXES) -> 1
+            else -> 0
+        }
+    }
+
+    fun findBestAxeSlot(inHotbar: Boolean = true): Int {
+        val player = mc.player ?: return -1
+        val items = player.inventory.nonEquipmentItems
+        val range = if (inHotbar) Hotbar_rad else invent_rad
+        var bestSlot = -1
+        var bestTier = 0
+
+        for (i in range) {
+            val tier = getAxeTier(items[i])
+            if (tier > bestTier) {
+                bestTier = tier
+                bestSlot = i
+            }
+        }
+        return bestSlot
+    }
+
+    fun findShieldSlot(inHotbar: Boolean = false): Int {
+        val range = if (inHotbar) Hotbar_rad else invent_rad
+        return findFirstSlot(range) { _, stack -> stack.`is`(Items.SHIELD) }
+    }
+
+    fun findBestShieldSlotForOffhand(): Int {
+        val slot = findFirstSlot(allslots) { _, stack -> stack.`is`(Items.SHIELD) }
+        return if (slot in Hotbar_rad) slot + 36 else slot
     }
 
     fun findBestSlotInHotBar(): Int {
@@ -146,6 +225,24 @@ object InventoryUtil {
     fun findBestTotemSlot(saveEnchanted: Boolean): Int {
         val slot = findFirstSlot(allslots) { _, stack ->
             stack.`is`(Items.TOTEM_OF_UNDYING) && (!saveEnchanted || !stack.isEnchanted)
+        }
+        return if (slot in Hotbar_rad) slot + 36 else slot
+    }
+
+    fun findOffhandRestoreSlot(mode: String): Int {
+        val slot = when (mode) {
+            "Sphere" -> findFirstSlot(allslots) { _, stack -> stack.`is`(Items.PLAYER_HEAD) }
+            "GApple" -> findFirstSlot(allslots) { _, stack -> stack.`is`(Items.ENCHANTED_GOLDEN_APPLE) || stack.`is`(Items.GOLDEN_APPLE) }
+            "Shield" -> findFirstSlot(allslots) { _, stack -> stack.`is`(Items.SHIELD) }
+            else -> { // "Smart"
+                val sphere = findFirstSlot(allslots) { _, stack -> stack.`is`(Items.PLAYER_HEAD) }
+                if (sphere != -1) sphere else {
+                    val shield = findFirstSlot(allslots) { _, stack -> stack.`is`(Items.SHIELD) }
+                    if (shield != -1) shield else {
+                        findFirstSlot(allslots) { _, stack -> stack.`is`(Items.ENCHANTED_GOLDEN_APPLE) || stack.`is`(Items.GOLDEN_APPLE) }
+                    }
+                }
+            }
         }
         return if (slot in Hotbar_rad) slot + 36 else slot
     }

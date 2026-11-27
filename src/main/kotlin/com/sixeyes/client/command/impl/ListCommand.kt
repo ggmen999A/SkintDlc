@@ -34,7 +34,7 @@ object ListCommand : Command(
         var enabledCount = 0
         var totalCount = 0
 
-        ChatUtil.send("SixEyes Modules:")
+        ChatUtil.send("Skint Client Modules:")
         for (category in Category.entries) {
             val mods = ModuleManager.getByCategory(category)
             if (mods.isEmpty()) continue

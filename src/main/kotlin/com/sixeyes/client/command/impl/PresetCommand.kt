@@ -7,17 +7,20 @@ import com.sixeyes.client.util.other.ChatUtil
 
 object PresetCommand : Command(
     name = "preset",
-    description = "Manage configuration presets",
-    syntax = "preset <load <name> | save <name> | delete <name> | clear | list | dir>",
+    description = "Manage configuration presets and server-bound profiles",
+    syntax = "preset <load <name> | save <name> | delete <name> | bind <name> | unbind | binds | clear | list | dir>",
     aliases = listOf("cfg", "config")
 ) {
     override fun execute(args: Array<String>) {
+        val p = CommandManager.prefix
+
         if (args.isEmpty()) {
-            sendUsage()
+            val server = ConfigManager.currentServerKey()
+            ChatUtil.send("Active profile: §d${ConfigManager.activeProfile}§f")
+            ChatUtil.send("Current server: §7${server ?: "not connected"}§f")
+            ChatUtil.raw("§8Usage: $p$syntax")
             return
         }
-
-        val p = CommandManager.prefix
 
         when (args[0].lowercase()) {
             "load" -> {
@@ -26,8 +29,8 @@ object PresetCommand : Command(
                     return
                 }
                 val name = args[1]
-                if (ConfigManager.loadConfig(name)) {
-                    ChatUtil.success("Successfully loaded preset '$name'")
+                if (ConfigManager.loadConfig(name, activate = true)) {
+                    ChatUtil.success("Loaded preset '$name' (now the active profile)")
                 } else {
                     ChatUtil.error("Preset '$name' does not exist or failed to load!")
                 }
@@ -39,8 +42,8 @@ object PresetCommand : Command(
                     return
                 }
                 val name = args[1]
-                if (ConfigManager.saveConfig(name)) {
-                    ChatUtil.success("Successfully saved preset '$name'")
+                if (ConfigManager.saveConfig(name, activate = true)) {
+                    ChatUtil.success("Saved preset '$name' (now the active profile)")
                 } else {
                     ChatUtil.error("Failed to save preset '$name'!")
                 }
@@ -59,9 +62,57 @@ object PresetCommand : Command(
                 }
             }
 
+            "bind" -> {
+                if (args.size < 2) {
+                    ChatUtil.error("Usage: ${p}preset bind <name>")
+                    return
+                }
+                val name = args[1]
+                val server = ConfigManager.currentServerKey()
+                if (server == null) {
+                    ChatUtil.error("Join a server or a singleplayer world first!")
+                    return
+                }
+                when {
+                    ConfigManager.bindCurrentServer(name) ->
+                        ChatUtil.success("Server §f$server§a now loads preset '§d$name§a' on join")
+                    !ConfigManager.listConfigs().any { it.equals(name, ignoreCase = true) } ->
+                        ChatUtil.error("Preset '$name' does not exist! Save it first: ${p}preset save $name")
+                    else ->
+                        ChatUtil.error("Failed to bind '$name' to this server!")
+                }
+            }
+
+            "unbind" -> {
+                val server = ConfigManager.currentServerKey()
+                if (server == null) {
+                    ChatUtil.error("Join a server or a singleplayer world first!")
+                    return
+                }
+                val removed = ConfigManager.unbindCurrentServer()
+                if (removed != null) {
+                    ChatUtil.success("Server §f$server§a no longer loads preset '§d$removed§a'")
+                } else {
+                    ChatUtil.error("This server has no bound preset!")
+                }
+            }
+
+            "binds", "servers" -> {
+                val binds = ConfigManager.serverBindings
+                if (binds.isEmpty()) {
+                    ChatUtil.send("No server bindings yet. Use ${p}preset bind <name> while connected.")
+                    return
+                }
+                ChatUtil.send("Server bindings (${binds.size}):")
+                for ((server, profile) in binds) {
+                    val active = if (profile == ConfigManager.activeProfile) " §8(active)" else ""
+                    ChatUtil.send("§7- §f$server §7-> §d$profile§7$active")
+                }
+            }
+
             "clear" -> {
                 val count = ConfigManager.clearConfigs()
-                ChatUtil.success("Cleared all presets ($count deleted)")
+                ChatUtil.success("Cleared all presets and bindings ($count deleted)")
             }
 
             "list" -> {
@@ -71,7 +122,10 @@ object PresetCommand : Command(
                     return
                 }
                 ChatUtil.send("Available presets (${configs.size}):")
-                ChatUtil.send("§7" + configs.joinToString("§7, §f", prefix = "§f"))
+                for (name in configs) {
+                    val marker = if (name.equals(ConfigManager.activeProfile, ignoreCase = true)) "§8 (active)" else ""
+                    ChatUtil.send("§7- §f$name$marker")
+                }
             }
 
             "dir", "folder", "open" -> {

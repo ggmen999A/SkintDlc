@@ -16,12 +16,13 @@ import com.sixeyes.client.render.main.program.uniform.UniformType;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 public class GlProgramBuilder<T> {
     private String name;
     private final HashMap<ShaderType, GlslFileEntry> shaders = new HashMap<>();
-    private final HashMap<String, UniformType<?>> uniforms = new HashMap<>();
+    private final LinkedHashMap<String, UniformType<?>> uniforms = new LinkedHashMap<>();
     private final GlProgramSnippet[] snippets;
     private final ChromaLoader<T> loader;
 

@@ -1,7 +1,6 @@
 package com.sixeyes.client.command.impl
 
 import com.sixeyes.client.command.Command
-import com.sixeyes.client.config.ConfigManager
 import com.sixeyes.client.util.other.ChatUtil
 import com.sixeyes.module.ModuleManager
 
@@ -35,7 +34,6 @@ object ToggleCommand : Command(
         }
 
         module.setEnabled(newState)
-        ConfigManager.saveConfig("default")
 
         val stateTag = if (module.isEnabled()) "§aENABLED" else "§cDISABLED"
         ChatUtil.send("${module.name} is now $stateTag§f")

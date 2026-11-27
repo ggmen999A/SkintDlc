@@ -29,6 +29,10 @@ abstract class SettingComponent(val setting: Setting<*>) : GuiComponent {
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean = false
     open fun charTyped(codePoint: Char, modifiers: Int): Boolean = false
 
+    fun isHovered(mouseX: Double, mouseY: Double): Boolean {
+        return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height
+    }
+
     protected fun isHovered(mouseX: Double, mouseY: Double, x: Float, y: Float, w: Float, h: Float): Boolean {
         return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h
     }

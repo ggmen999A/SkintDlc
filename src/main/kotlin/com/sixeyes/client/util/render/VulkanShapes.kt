@@ -112,7 +112,10 @@ class VulkanRectSdfRenderState(
     private val cBL: Int,
     private val borderWidth: Float,
     private val borderColor: Int,
-    private val scissor: ScreenRectangle?
+    private val scissor: ScreenRectangle?,
+    private val textureSetup: TextureSetup? = null,
+    private val glowMode: Boolean = false,
+    private val pad: Float = 1.5f
 ) : GuiElementRenderState {
     private val m00 = pose.m00()
     private val m01 = pose.m01()
@@ -121,7 +124,6 @@ class VulkanRectSdfRenderState(
     private val m20 = pose.m20()
     private val m21 = pose.m21()
 
-    private val pad = 1.5f
     private val boundsRect: ScreenRectangle? = VulkanQuadRenderState.computeBounds(
         m00, m01, m10, m11, m20, m21,
         x - pad, y - pad, x + width + pad, y + height + pad,
@@ -180,13 +182,21 @@ class VulkanRectSdfRenderState(
             .setLineWidth(packedBorderWA)
     }
 
-    override fun pipeline(): RenderPipeline = VulkanShapePipelines.RECT_SDF
-    override fun textureSetup(): TextureSetup = TextureSetup.noTexture()
+    override fun pipeline(): RenderPipeline = when {
+        textureSetup != null -> VulkanShapePipelines.RECT_SDF_TEXTURED
+        glowMode -> VulkanShapePipelines.RECT_SDF_GLOW
+        else -> VulkanShapePipelines.RECT_SDF
+    }
+
+    override fun textureSetup(): TextureSetup = textureSetup ?: TextureSetup.noTexture()
     override fun scissorArea(): ScreenRectangle? = scissor
     override fun bounds(): ScreenRectangle? = boundsRect
 }
 
 object VulkanShapes {
+    /** Border color with non-zero alpha that keeps the packed LineWidth (glow spread) bits alive. */
+    private const val ALPHA_KEEPER = 0xFF000000.toInt()
+
     val whiteTextureId: Identifier by lazy {
         val identifier = Identifier.fromNamespaceAndPath("sixeyes", "textures/gui/white.png")
         val image = NativeImage(NativeImage.Format.RGBA, 1, 1, false)
@@ -201,6 +211,62 @@ object VulkanShapes {
         val a = ((argb ushr 24) and 0xFF)
         val na = (a * alphaMul.coerceIn(0f, 1f)).roundToInt().coerceIn(0, 255)
         return (na shl 24) or (argb and 0x00FFFFFF)
+    }
+
+    private fun emitSdf(
+        gfx: GuiGraphicsExtractor,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        rTL: Float,
+        rTR: Float,
+        rBR: Float,
+        rBL: Float,
+        cTL: Int,
+        cTR: Int,
+        cBR: Int,
+        cBL: Int,
+        borderWidth: Float = 0f,
+        borderColor: Int = 0,
+        textureSetup: TextureSetup? = null,
+        glowMode: Boolean = false,
+        pad: Float = 1.5f
+    ) {
+        // Skip draws captured under a degenerate (empty) scissor rect: attaching
+        // a 0x0 ScreenRectangle to a gui element crashes GuiRenderer at flush
+        // time ("Scissor size must be >0, was 0x0"). An empty scissor means the
+        // rect would be fully clipped away anyway.
+        val scissor = gfx.scissorStack.peek()
+        if (scissor != null &&
+            (scissor.right() - scissor.left() <= 0 || scissor.bottom() - scissor.top() <= 0)
+        ) {
+            return
+        }
+
+        gfx.guiRenderState.addGuiElement(
+            VulkanRectSdfRenderState(
+                pose = gfx.pose(),
+                x = x,
+                y = y,
+                width = width,
+                height = height,
+                rTL = rTL,
+                rTR = rTR,
+                rBR = rBR,
+                rBL = rBL,
+                cTL = cTL,
+                cTR = cTR,
+                cBR = cBR,
+                cBL = cBL,
+                borderWidth = borderWidth,
+                borderColor = borderColor,
+                scissor = scissor,
+                textureSetup = textureSetup,
+                glowMode = glowMode,
+                pad = pad
+            )
+        )
     }
 
     fun drawCustom(
@@ -222,25 +288,73 @@ object VulkanShapes {
     ) {
         if (width <= 0f || height <= 0f) return
 
-        gfx.guiRenderState.addGuiElement(
-            VulkanRectSdfRenderState(
-                pose = gfx.pose(),
-                x = x,
-                y = y,
-                width = width,
-                height = height,
-                rTL = rTL,
-                rTR = rTR,
-                rBR = rBR,
-                rBL = rBL,
-                cTL = cTL,
-                cTR = cTR,
-                cBR = cBR,
-                cBL = cBL,
-                borderWidth = borderWidth,
-                borderColor = borderColor,
-                scissor = gfx.scissorStack.peek()
-            )
+        emitSdf(
+            gfx, x, y, width, height,
+            rTL, rTR, rBR, rBL,
+            cTL, cTR, cBR, cBL,
+            borderWidth, borderColor
+        )
+    }
+
+    /**
+     * Draws a rounded rect filled with the captured HUD backdrop blur texture
+     * (real frosted glass) in the deferred GUI render path. The blur UV is
+     * derived per-fragment from the pose-transformed GUI position, so scaled
+     * and translated panels sample the correct screen region.
+     */
+    fun drawBlurredRoundedRect(
+        gfx: GuiGraphicsExtractor,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        radius: Float,
+        alpha: Int,
+        textureSetup: TextureSetup
+    ) {
+        if (width <= 0f || height <= 0f) return
+        val a = alpha.coerceIn(0, 255)
+        if (a <= 0) return
+
+        val tint = (a shl 24) or 0x00FFFFFF
+        emitSdf(
+            gfx, x, y, width, height,
+            radius, radius, radius, radius,
+            tint, tint, tint, tint,
+            textureSetup = textureSetup
+        )
+    }
+
+    /**
+     * Single-draw soft outer glow around a rounded rect with exponential
+     * distance falloff. Corner colors support a gradient tint; their alpha
+     * channel defines the peak glow opacity.
+     */
+    fun drawSoftGlow(
+        gfx: GuiGraphicsExtractor,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        radius: Float,
+        spread: Float,
+        cTL: Int,
+        cTR: Int,
+        cBR: Int,
+        cBL: Int
+    ) {
+        if (width <= 0f || height <= 0f) return
+        val s = spread.coerceIn(1f, 48f)
+        // borderColor alpha must be non-zero so the packed LineWidth keeps the
+        // glow spread bits; the glow fragment shader ignores the border color.
+        emitSdf(
+            gfx, x, y, width, height,
+            radius, radius, radius, radius,
+            cTL, cTR, cBR, cBL,
+            borderWidth = s,
+            borderColor = ALPHA_KEEPER,
+            glowMode = true,
+            pad = s + 1.5f
         )
     }
 

@@ -1,5 +1,5 @@
-# SixEyes — Client Base for Minecraft 26.3
-**SixEyes** is a clean, lightweight, and open-source client base for Minecraft **26.3**, built as a solid foundation for creating your own custom utility mod or visual client.
+# Skint Client — Client for Minecraft 26.3
+**Skint Client** is a clean, lightweight client for Minecraft **26.3**, built on the SixEyes base as a foundation for custom utility modules and visuals.
 
 ## Features
 * **Rendering:** Dual backend support (**Vulkan** & **OpenGL**)

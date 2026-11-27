@@ -12,8 +12,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 
 import java.util.Collections;
+import java.util.List;
 
 public final class FrameBufferUtils {
+    private static FrameBufferAttachment lastColorAttachment;
+    private static List<FrameBufferAttachment> lastColorList = Collections.emptyList();
     public static void bindFrameBuffer(int id, GpuTextureView colorTexture) {
         GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, id);
 
@@ -32,7 +35,13 @@ public final class FrameBufferUtils {
         FrameBufferCache cache = glDevice.frameBufferCache();
         FrameBufferAttachment color = (FrameBufferAttachment) colorTexture.texture();
         FrameBufferAttachment depth = depthTexture == null ? null : (FrameBufferAttachment) depthTexture.texture();
-        return cache.getFbo(dsa, Collections.singletonList(color), depth);
+        List<FrameBufferAttachment> colorList = lastColorAttachment == color ? lastColorList : null;
+        if (colorList == null) {
+            colorList = Collections.singletonList(color);
+            lastColorAttachment = color;
+            lastColorList = colorList;
+        }
+        return cache.getFbo(dsa, colorList, depth);
     }
 
     public static void validateFrameBufferTexture(String name, GpuTextureView gpuTextureView) {

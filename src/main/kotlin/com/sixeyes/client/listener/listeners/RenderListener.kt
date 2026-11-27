@@ -6,15 +6,23 @@ import com.mojang.renderpearl.backend.opengl.GlStateManager
 import com.mojang.renderpearl.frontend.FrontendGpuDevice
 import com.sixeyes.client.extensions.inGame
 import com.sixeyes.client.extensions.mc
+import com.sixeyes.client.gui.material.M3Theme
 import com.sixeyes.client.interfaces.IRenderable
 import com.sixeyes.client.listener.Listener
+import com.sixeyes.client.notification.NotificationManager
 import com.sixeyes.client.render.main.ChromaLoaders
 import com.sixeyes.client.render.main.ChromaRenderer
 import com.sixeyes.client.render.main.blend.DstFactor
 import com.sixeyes.client.render.main.blend.SrcFactor
 import com.sixeyes.client.render.main.compile.GlShaderLibrary
 import com.sixeyes.client.render.main.compile.GlobalChromaCompiler
+import com.sixeyes.client.ui.widget.WidgetManager
 import com.sixeyes.client.util.other.color.Color4b
+import com.sixeyes.client.util.render.HandShaderRenderer
+import com.sixeyes.client.util.render.HudBlurRenderer
+import com.sixeyes.client.util.render.glow.GlowEngine
+import com.sixeyes.client.util.render.post.PostEffectsRenderer
+import com.sixeyes.client.util.render.entity.EntityRenderCache
 import com.sixeyes.client.util.render.RenderUtils
 import com.sixeyes.client.util.render.TextureLoader
 import com.sixeyes.client.util.render.engine.Renderable
@@ -27,8 +35,14 @@ import com.sixeyes.client.util.render.font.MsdfTextRenderer
 import com.sixeyes.client.util.render.rect.RectRenderer
 import com.sixeyes.event.EventManager
 import com.sixeyes.event.events.OverlayRenderEvent
+import com.sixeyes.module.modules.other.AuctionHelperModule
+import com.sixeyes.module.modules.render.ClickGuiModule
+import com.sixeyes.module.modules.render.InterfaceModule
+import com.sixeyes.module.modules.render.TagsModule
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 
 object RenderListener : Listener() {
     var loaded = false
@@ -61,9 +75,46 @@ object RenderListener : Listener() {
         hookRenderArray(partialTicks, pipelines)
     }
 
-    fun renderVulkanHud(guiGraphics: GuiGraphicsExtractor, deltaTracker: DeltaTracker) {
-        if (isOpenGLActive() || !inGame) return
+    fun shouldRenderHud(): Boolean {
+        if (!inGame) return false
+        val currentScreen = mc.gui.screen()
+        if (currentScreen == null) return true
+        if (currentScreen is ChatScreen) return true
+        if (currentScreen is com.sixeyes.client.gui.material.ClickGuiScreen) {
+            return ClickGuiModule.showHud
+        }
+        return false
+    }
 
+    private fun shouldRenderInGameHud(): Boolean = shouldRenderHud()
+
+    fun renderVulkanHud(guiGraphics: GuiGraphicsExtractor, deltaTracker: DeltaTracker) {
+        if (M3Theme.isRainbow) M3Theme.update(0f)
+        if (!inGame) return
+
+        if (TagsModule.isEnabled()) {
+            RenderUtils.currentGraphics = guiGraphics
+            try {
+                TagsModule.renderWithGraphics(deltaTracker.getGameTimeDeltaPartialTick(false))
+            } finally {
+                RenderUtils.currentGraphics = null
+            }
+        }
+
+        if (!shouldRenderHud()) return
+
+        if (isOpenGLActive()) {
+            // Render ArmorWidget through GuiGraphicsExtractor on OpenGL too so equipment items & decorations draw cleanly.
+            RenderUtils.currentGraphics = guiGraphics
+            try {
+                WidgetManager.renderArmorWidget(MatrixControl.matrix4fStack)
+            } finally {
+                RenderUtils.currentGraphics = null
+            }
+            return
+        }
+
+        val currentScreen = mc.gui.screen()
         RenderUtils.currentGraphics = guiGraphics
         try {
             val partialTicks = deltaTracker.getGameTimeDeltaPartialTick(false)
@@ -71,7 +122,9 @@ object RenderListener : Listener() {
             val mouseY = InputListener.mouseY()
 
             EventManager.post(cachedOverlayEvent.update(partialTicks, mouseX, mouseY))
-            if (mc.gui.screen() == null) {
+            WidgetManager.render(MatrixControl.matrix4fStack)
+            NotificationManager.render(MatrixControl.matrix4fStack)
+            if (currentScreen == null && InterfaceModule.showRenderMetrics) {
                 renderMetricsOverlay()
             }
         } finally {
@@ -80,11 +133,21 @@ object RenderListener : Listener() {
     }
 
     fun renderVulkanScreenOverlay(guiGraphics: GuiGraphicsExtractor) {
-        if (isOpenGLActive()) return
+        if (!shouldRenderHud()) return
+
+        if (isOpenGLActive()) {
+            RenderUtils.currentGraphics = guiGraphics
+            try {
+                WidgetManager.renderArmorWidget(MatrixControl.matrix4fStack)
+            } finally {
+                RenderUtils.currentGraphics = null
+            }
+            return
+        }
 
         RenderUtils.currentGraphics = guiGraphics
         try {
-            renderMetricsOverlay()
+            WidgetManager.render(MatrixControl.matrix4fStack)
         } finally {
             RenderUtils.currentGraphics = null
         }
@@ -119,6 +182,10 @@ object RenderListener : Listener() {
         if (!loaded) {
             LayerControl.loadShaders(MsdfTextRenderer, RectRenderer)
             LayerControl.loadRender()
+            HudBlurRenderer.load()
+            HandShaderRenderer.load()
+            GlowEngine.load()
+            PostEffectsRenderer.load()
 
             TextureLoader.load()
             Fonts.preload()
@@ -131,6 +198,9 @@ object RenderListener : Listener() {
         val mouseY = InputListener.mouseY()
 
         RenderMetrics.onFrameStart()
+        if (inGame) {
+            EntityRenderCache.update(partialTicks)
+        }
 
         MatrixControl.unscaledProjection()
         MatrixControl.reset()
@@ -139,41 +209,77 @@ object RenderListener : Listener() {
         ChromaRenderer.bindMainFramebuffer()
         ChromaRenderer.applyBlend(SrcFactor.SRC_ALPHA, DstFactor.ONE_MINUS_SRC_ALPHA, SrcFactor.ONE, DstFactor.ZERO)
 
-        if (inGame) {
-            EventManager.post(cachedOverlayEvent.update(partialTicks, mouseX, mouseY))
-        }
-
         val currentScreen = mc.gui.screen()
+        val shouldRenderHud = shouldRenderHud()
+        HudBlurRenderer.beginFrame()
+        if (shouldRenderHud) {
+            if (InterfaceModule.isEnabled() && InterfaceModule.blur) {
+                HudBlurRenderer.captureAndBlur(InterfaceModule.blurRadius.toFloat())
+            }
+            if (inGame) {
+                EventManager.post(cachedOverlayEvent.update(partialTicks, mouseX, mouseY))
+            }
+            WidgetManager.render(MatrixControl.matrix4fStack)
+        }
         if (currentScreen is IRenderable) {
             currentScreen.render(mouseX, mouseY)
         }
+        if (inGame && currentScreen is AbstractContainerScreen<*>) {
+            AuctionHelperModule.onOpenGlContainerRender(currentScreen)
+        }
 
-        renderMetricsOverlay()
+        NotificationManager.render(MatrixControl.matrix4fStack)
+
+        if (currentScreen == null) {
+            if (com.sixeyes.module.modules.render.ClickGuiModule.girlInGame) {
+                val winW = mc.window.guiScaledWidth.toFloat()
+                val winH = mc.window.guiScaledHeight.toFloat()
+                com.sixeyes.client.gui.material.mascot.MascotRenderer.renderInGame(com.sixeyes.client.util.render.engine.controls.MatrixControl.matrix4fStack, winW, winH)
+            }
+            if (InterfaceModule.showRenderMetrics) {
+                renderMetricsOverlay()
+            }
+        }
 
         LayerControl.flushPipelinesArray(pipelines)
         ChromaRenderer.endFrame()
         GlStateManager._enableDepthTest()
     }
 
+    private var lastMetricsFps = -1
+    private var lastMetricsDraws = -1
+    private var lastMetricsVerts = -1
+    private var lastMetricsIdx = -1
+    private var lastMetricsFlushes = -1
+    private var cachedMetricsText = ""
+
     private fun renderMetricsOverlay() {
+        if (!InterfaceModule.isEnabled() || !InterfaceModule.showRenderMetrics) return
         val matrix = MatrixControl.matrix4fStack
         val screenW = mc.window.guiScaledWidth.toFloat()
         val screenH = mc.window.guiScaledHeight.toFloat()
 
         val fps = mc.fps
-        val ms = if (fps > 0) (100000 / fps) else 0
-        val msInt = ms / 100
-        val msFrac = ms % 100
-        val frameMs = if (msFrac < 10) "$msInt.0$msFrac" else "$msInt.$msFrac"
         val draws = RenderMetrics.lastDrawCalls
         val verts = RenderMetrics.lastVertices
         val idx = RenderMetrics.lastIndices
-        val batches = "${RenderMetrics.lastFlushes}/51"
-        val metricsText = "fps: $fps | frame: ${frameMs}ms | drawcalls: $draws | verts: $verts | idx: $idx | batches: $batches"
+        val flushes = RenderMetrics.lastFlushes
+        if (fps != lastMetricsFps || draws != lastMetricsDraws || verts != lastMetricsVerts || idx != lastMetricsIdx || flushes != lastMetricsFlushes) {
+            lastMetricsFps = fps
+            lastMetricsDraws = draws
+            lastMetricsVerts = verts
+            lastMetricsIdx = idx
+            lastMetricsFlushes = flushes
+            val ms = if (fps > 0) (100000 / fps) else 0
+            val msInt = ms / 100
+            val msFrac = ms % 100
+            val frameMs = if (msFrac < 10) "$msInt.0$msFrac" else "$msInt.$msFrac"
+            cachedMetricsText = "fps: $fps | frame: ${frameMs}ms | drawcalls: $draws | verts: $verts | idx: $idx | batches: $flushes/51"
+        }
 
         Fonts.google_sans_regular.drawRightString(
             matrix = matrix,
-            text = metricsText,
+            text = cachedMetricsText,
             rightX = screenW - 6f,
             y = screenH - 12f,
             size = 8.5f,

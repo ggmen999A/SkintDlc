@@ -15,7 +15,7 @@ public class ScissorStack {
             float x2 = Math.min(x + width, current.x() + current.width());
             float y2 = Math.min(y + height, current.y() + current.height());
 
-            if (x2 < x1 || y2 < y1) {
+            if (x2 <= x1 || y2 <= y1) {
                 next = new ScissorRect(0, 0, 0, 0);
             } else {
                 next = new ScissorRect(x1, y1, x2 - x1, y2 - y1);

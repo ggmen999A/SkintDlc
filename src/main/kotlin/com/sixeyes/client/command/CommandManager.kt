@@ -23,6 +23,7 @@ object CommandManager : ILoadable {
             ToggleCommand,
             ListCommand,
             PrefixCommand,
+            FriendCommand,
             VClipCommand,
             HClipCommand,
             SayCommand

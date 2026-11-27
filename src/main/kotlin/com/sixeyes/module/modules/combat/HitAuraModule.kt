@@ -1,7 +1,10 @@
 package com.sixeyes.module.modules.combat
 
+import com.sixeyes.client.extensions.SubCategory
 import com.sixeyes.client.extensions.COMBAT
 import com.sixeyes.client.extensions.currentScreen
+import com.sixeyes.client.util.combat.AuraTelemetry
+import com.sixeyes.client.util.inventory.QuickItemUseExecutor
 import com.sixeyes.client.util.rotation.MoveFixMode
 import com.sixeyes.client.util.rotation.RotationManager
 import com.sixeyes.event.events.PlayerUpdateEvent
@@ -13,7 +16,8 @@ import sweetie.evaware.flora.api.Commando
 object HitAuraModule : Module(
     name = "HitAura",
     category = COMBAT,
-    description = ""
+    description = "",
+    subCategory = SubCategory.ATTACK
 ) {
     enum class TargetPriority(val displayName: String) {
         DISTANCE("Distance"),
@@ -46,6 +50,10 @@ object HitAuraModule : Module(
         GRIM("Grim"),
         VULCAN("Vulcan"),
         MATRIX("Matrix"),
+        INTAVE("Intave"),
+        FREEDON("Freedon"),
+        NEURO("Neuro"),
+        LEGIT("Legit"),
         SNAP("Snap");
 
         companion object {
@@ -175,7 +183,7 @@ object HitAuraModule : Module(
         precision = 0,
         unit = "°",
         description = "",
-        isVisible = { rotationMode != RotationMode.SNAP }
+        isVisible = { rotationMode != RotationMode.SNAP && rotationMode != RotationMode.LEGIT }
     )
     val gcdFix by boolean(
         name = "GCD Fix",
@@ -248,11 +256,16 @@ object HitAuraModule : Module(
     val criticalProcessor = CriticalProcessor()
     val clickerProcessor = ClickerProcessor()
     val sprintResetProcessor = SprintResetProcessor()
+
+    /** Benchmark counters (swings, confirmed hits, click intervals). */
+    val telemetry = AuraTelemetry(label = "HitAura")
+
     val attackExecutor = AttackExecutor(
         clickerProcessor = clickerProcessor,
         criticalProcessor = criticalProcessor,
         sprintResetProcessor = sprintResetProcessor,
-        rotationProcessor = rotationProcessor
+        rotationProcessor = rotationProcessor,
+        telemetry = telemetry
     )
 
     val currentTarget: LivingEntity?
@@ -268,9 +281,19 @@ object HitAuraModule : Module(
         rotationProcessor.reset()
         clickerProcessor.reset()
         sprintResetProcessor.reset()
+        telemetry.reset()
+    }
+
+    override fun onWorldChange() {
+        super.onWorldChange()
+        telemetry.reset()
     }
 
     override fun onDisable() {
+        reset()
+    }
+
+    override fun reset() {
         targetSelector.reset()
         rotationProcessor.reset()
         clickerProcessor.reset()
@@ -281,8 +304,14 @@ object HitAuraModule : Module(
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
         safeRun {
+            telemetry.advanceTick { id -> (level.getEntity(id) as? LivingEntity)?.hurtTime }
+
             if (player.isDeadOrDying) {
                 targetSelector.reset()
+                return@safeRun
+            }
+
+            if (AutoGAppleModule.shouldPauseAura() || QuickItemUseExecutor.isAnyBusy()) {
                 return@safeRun
             }
 
@@ -297,7 +326,11 @@ object HitAuraModule : Module(
             }
 
             val rotMode = rotationMode
-            val maxReach = if (rotMode == RotationMode.GRIM) attackRange.coerceAtMost(3.0) else attackRange
+            val maxReach = if (rotMode == RotationMode.GRIM || rotMode == RotationMode.INTAVE || rotMode == RotationMode.FREEDON || rotMode == RotationMode.NEURO || rotMode == RotationMode.LEGIT) {
+                attackRange.coerceAtMost(3.0)
+            } else {
+                attackRange
+            }
             val effectiveAimRange = aimRange.coerceAtLeast(maxReach)
             val priorityMode = priority
             val tMode = targetMode
@@ -337,7 +370,7 @@ object HitAuraModule : Module(
                 shouldSnapNow = readyToAttackNow
             )
 
-            val enforceRayTrace = rayTrace || rotMode == RotationMode.GRIM
+            val enforceRayTrace = rayTrace || rotMode == RotationMode.GRIM || rotMode == RotationMode.INTAVE || rotMode == RotationMode.FREEDON || rotMode == RotationMode.NEURO || rotMode == RotationMode.LEGIT
 
             attackExecutor.tryAttack(
                 target = target,

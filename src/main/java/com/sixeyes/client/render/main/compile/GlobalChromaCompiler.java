@@ -17,7 +17,9 @@ import org.lwjgl.opengl.GL20;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class GlobalChromaCompiler {
     private static final String includeLibOperator = "#include";
@@ -46,9 +48,9 @@ public class GlobalChromaCompiler {
         return library;
     }
 
-    public static GlProgram compileProgram(String name, List<GlShader> shaders, GlProgramSnippet[] snippets, HashMap<String, UniformType<?>> uniforms) {
+    public static GlProgram compileProgram(String name, List<GlShader> shaders, GlProgramSnippet[] snippets, Map<String, UniformType<?>> uniforms) {
         int programId = GL20.glCreateProgram();
-        HashMap<String, UniformType<?>> allUniforms = new HashMap<>(uniforms);
+        LinkedHashMap<String, UniformType<?>> allUniforms = new LinkedHashMap<>(uniforms);
 
         for (GlShader shader : shaders) {
             GL20.glAttachShader(programId, shader.getId());

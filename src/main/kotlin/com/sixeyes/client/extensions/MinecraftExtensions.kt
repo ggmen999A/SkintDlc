@@ -60,6 +60,14 @@ inline val gameMod: MultiPlayerGameMode
 inline val currentScreen: Screen?
     get() = mc.gui.screen()
 
+inline val isHudEditing: Boolean
+    get() {
+        val s = mc.gui.screen() ?: return false
+        return s is net.minecraft.client.gui.screens.ChatScreen ||
+            (s is com.sixeyes.client.gui.material.ClickGuiScreen && com.sixeyes.module.modules.render.ClickGuiModule.showHud) ||
+            s is com.sixeyes.client.ui.widget.HudEditorScreen
+    }
+
 inline val inGame: Boolean
     get() = mc.player != null && mc.level != null
 

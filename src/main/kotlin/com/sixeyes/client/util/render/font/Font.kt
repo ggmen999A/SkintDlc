@@ -168,6 +168,88 @@ class Font(
         return w
     }
 
+    @JvmOverloads
+    fun drawGradientString(
+        matrix: Matrix4f,
+        text: CharSequence,
+        x: Float,
+        y: Float,
+        size: Float,
+        color1: Color4b,
+        color2: Color4b,
+        offset: Float = 0f,
+        shadow: Boolean = false,
+        pipeline: ClientRenderPipeline = ClientRenderPipeline.GUI_TEXT
+    ): Float {
+        if (text.isEmpty() || size <= 0f) return 0f
+        val totalWidth = getWidth(text, size)
+        val time = ((System.currentTimeMillis() % 3000L) / 3000f)
+        val gradientLength = if (offset > 1f) 18f / offset else 1.5f
+        var penX = x
+        for (i in 0 until text.length) {
+            val c = text[i]
+            val charPos = penX - x
+            val wavePos = ((time + charPos / (totalWidth * gradientLength + 0.001f)) % 1f)
+            val factor = (kotlin.math.sin(wavePos * Math.PI.toFloat() * 2f) * 0.5f + 0.5f)
+            val charColor = Color4b(
+                (color1.r + (color2.r - color1.r) * factor).toInt().coerceIn(0, 255),
+                (color1.g + (color2.g - color1.g) * factor).toInt().coerceIn(0, 255),
+                (color1.b + (color2.b - color1.b) * factor).toInt().coerceIn(0, 255),
+                (color1.a + (color2.a - color1.a) * factor).toInt().coerceIn(0, 255)
+            )
+            drawString(matrix, c.toString(), penX, y, size, charColor, shadow, pipeline)
+            penX += advance(c) * size
+        }
+        return totalWidth
+    }
+
+    @JvmOverloads
+    fun drawCenteredGradientString(
+        matrix: Matrix4f,
+        text: CharSequence,
+        centerX: Float,
+        y: Float,
+        size: Float,
+        color1: Color4b,
+        color2: Color4b,
+        offset: Float = 0f,
+        shadow: Boolean = false,
+        pipeline: ClientRenderPipeline = ClientRenderPipeline.GUI_TEXT
+    ): Float {
+        val w = getWidth(text, size)
+        drawGradientString(matrix, text, centerX - w * 0.5f, y, size, color1, color2, offset, shadow, pipeline)
+        return w
+    }
+
+    @JvmOverloads
+    fun drawWrapString(
+        matrix: Matrix4f,
+        text: CharSequence,
+        x: Float,
+        y: Float,
+        maxWidth: Float,
+        size: Float,
+        color: Color4b,
+        shadow: Boolean = false,
+        pipeline: ClientRenderPipeline = ClientRenderPipeline.GUI_TEXT
+    ) {
+        val totalWidth = getWidth(text, size)
+        if (totalWidth <= maxWidth) {
+            drawString(matrix, text, x, y, size, color, shadow, pipeline)
+        } else {
+            val cycleMillis = 2500L
+            val pauseMillis = 1700L
+            val totalCycleTime = cycleMillis + pauseMillis
+            val elapsed = System.currentTimeMillis() % totalCycleTime
+            val progress = if (elapsed < cycleMillis) elapsed.toFloat() / cycleMillis else 1.0f
+            val easeVal = (kotlin.math.sin(progress * Math.PI - Math.PI / 2.0) * 0.5 + 0.5).toFloat()
+            val scrollOffset = easeVal * (totalWidth - maxWidth + 10f)
+            ScissorUtil.withScissor(x, y - size * 0.25f, maxWidth, size * 1.5f) {
+                drawString(matrix, text, x - scrollOffset, y, size, color, shadow, pipeline)
+            }
+        }
+    }
+
     private fun formatColor(code: Char): Int = when (code) {
         in '0'..'9' -> ColorUtil.hexColors[code - '0']
         in 'a'..'f' -> ColorUtil.hexColors[code - 'a' + 10]
@@ -190,6 +272,17 @@ class Font(
         var baselineY = y + ascender * size
         var maxWidth = 0f
         val shadowFactor = if (isShadow) 0.25f else 1.0f
+
+        // Skip text captured under a degenerate (empty) scissor rect: innerBlit
+        // attaches the scissor stack rect to the glyph element, and a 0x0 rect
+        // crashes GuiRenderer at flush time ("Scissor size must be >0, was 0x0").
+        // An empty scissor means the text is fully clipped away anyway.
+        val curScissor = gfx.scissorStack.peek()
+        if (curScissor != null &&
+            (curScissor.right() - curScissor.left() <= 0 || curScissor.bottom() - curScissor.top() <= 0)
+        ) {
+            return 0f
+        }
 
         val baseAlpha = color.a.coerceIn(0, 255)
         var curPackedArgb = 0

@@ -1,9 +1,14 @@
 package com.sixeyes.module
 
 import com.mojang.blaze3d.platform.InputConstants
+import com.sixeyes.SixEyes
+import com.sixeyes.client.config.ConfigManager
 import com.sixeyes.client.extensions.Category
 import com.sixeyes.client.extensions.SafeClientContext
+import com.sixeyes.client.extensions.SubCategory
 import com.sixeyes.client.interfaces.IToggable
+import com.sixeyes.client.notification.NotificationManager
+import com.sixeyes.client.notification.NotificationType
 import com.sixeyes.client.util.other.color.Color4b
 import com.sixeyes.event.EventManager
 import com.sixeyes.module.setting.*
@@ -12,8 +17,14 @@ open class Module(
     val name: String,
     val category: Category,
     val description: String = "",
-    var key: Int = InputConstants.UNKNOWN.value
+    var key: Int = InputConstants.UNKNOWN.value,
+    val subCategory: SubCategory = category.defaultSubCategory
 ) : IToggable {
+    init {
+        require(subCategory.parent == category) {
+            "SubCategory $subCategory belongs to ${subCategory.parent}, not $category (module: $name)"
+        }
+    }
     private var enabled = false
     var state: Boolean
         get() = enabled
@@ -26,9 +37,14 @@ open class Module(
     }
 
     override fun setEnabled(value: Boolean) {
+        setEnabled(value, notify = true)
+    }
+
+    fun setEnabled(value: Boolean, notify: Boolean) {
         if (value == enabled) return
 
         enabled = value
+        ConfigManager.markDirty()
 
         if (value) {
             superEnable()
@@ -37,10 +53,18 @@ open class Module(
             superDisable()
             onDisable()
         }
+
+        if (notify && SixEyes.initialized && !ConfigManager.isLoading) {
+            NotificationManager.show(
+                title = name,
+                message = if (value) "Enabled" else "Disabled",
+                type = if (value) NotificationType.SUCCESS else NotificationType.WARNING
+            )
+        }
     }
 
     override fun toggle() {
-        setEnabled(!enabled)
+        setEnabled(!enabled, notify = true)
     }
 
     private fun superDisable() {
@@ -53,6 +77,19 @@ open class Module(
 
     open fun onDisable() {}
     open fun onEnable() {}
+
+    /**
+     * Resets module runtime state (timers, caches, target tracking).
+     * Called on world change or respawn to prevent stale state across games.
+     */
+    open fun reset() {}
+
+    /**
+     * Hook called on world transition (disconnect, server change, respawn).
+     */
+    open fun onWorldChange() {
+        reset()
+    }
 
     inline fun <R> safeRun(block: SafeClientContext.() -> R): R? =
         com.sixeyes.client.extensions.safeRun(block)

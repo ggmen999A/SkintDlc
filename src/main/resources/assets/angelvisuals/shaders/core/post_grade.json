@@ -1,0 +1,17 @@
+{
+    "vertex": "angelvisuals:blit",
+    "fragment": "angelvisuals:post_grade",
+    "samplers": [
+        { "name": "DiffuseSampler" },
+        { "name": "HistorySampler" }
+    ],
+    "uniforms": [
+        { "name": "Saturation", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Contrast", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Vibrance", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Exposure", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Warmth", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Grade", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Blur", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}

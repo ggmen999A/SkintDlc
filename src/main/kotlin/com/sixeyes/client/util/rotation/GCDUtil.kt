@@ -9,13 +9,16 @@ object GCDUtil {
         return mc.options.sensitivity().get()
     }
 
-    fun getGCD(): Float {
-        val f = (getSensitivity() * 0.6 + 0.2).toFloat()
+    fun computeGCD(sensitivity: Double): Float {
+        val f = (sensitivity * 0.6 + 0.2).toFloat()
         return f * f * f * 8.0f * 0.15f
     }
 
-    fun applyGCD(target: Rotation, previous: Rotation): Rotation {
-        val gcd = getGCD()
+    fun getGCD(): Float {
+        return computeGCD(getSensitivity())
+    }
+
+    fun applyGCD(target: Rotation, previous: Rotation, gcd: Float = getGCD()): Rotation {
         if (gcd <= 1e-6f) return target.clamped()
 
         val deltaYaw = Mth.wrapDegrees(target.yaw - previous.yaw)

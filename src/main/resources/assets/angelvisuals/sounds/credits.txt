@@ -1,0 +1,57 @@
+Звуки Angel Visuals — откуда они и на каких условиях
+============================================
+
+Все звуки в этой папке взяты из наборов Kenney (https://kenney.nl) и выпущены автором под лицензией
+Creative Commons CC0 1.0 — это общественное достояние: их можно использовать, изменять и распространять
+в любых целях, в том числе внутри мода, и разрешение ни у кого спрашивать не нужно.
+Полный текст лицензии: https://creativecommons.org/publicdomain/zero/1.0/
+
+Автора указывать не обязательно, но мы указываем: спасибо Kenney.
+
+Наборы, из которых взяты файлы:
+  Impact Sounds     — https://kenney.nl/assets/impact-sounds
+  Interface Sounds  — https://kenney.nl/assets/interface-sounds
+  Digital Audio     — https://kenney.nl/assets/digital-audio
+  Music Jingles     — https://kenney.nl/assets/music-jingles
+  RPG Audio         — https://kenney.nl/assets/rpg-audio
+  UI Audio          — https://kenney.nl/assets/ui-audio
+
+Что откуда (файл в Angel Visuals <- исходный файл у Kenney):
+  hit_soft.ogg      <- impactSoft_medium_000      (Impact Sounds)
+  hit_punch.ogg     <- impactPunch_medium_000     (Impact Sounds)
+  hit_metal.ogg     <- impactMetal_light_000      (Impact Sounds)
+  hit_wood.ogg      <- impactWood_light_001       (Impact Sounds)
+  hit_glass.ogg     <- impactGlass_light_000      (Impact Sounds)
+  hit_bell.ogg      <- impactBell_heavy_000       (Impact Sounds)
+  hit_plate.ogg     <- impactPlate_light_000      (Impact Sounds)
+  hit_pluck.ogg     <- pluck_001                  (Interface Sounds)
+  hit_tick.ogg      <- tick_001                   (Interface Sounds)
+  hit_drop.ogg      <- drop_003                   (Interface Sounds)
+  crit_zap.ogg      <- zap1                       (Digital Audio)
+  crit_phaser.ogg   <- phaserUp3                  (Digital Audio)
+  crit_glass.ogg    <- impactGlass_heavy_000      (Impact Sounds)
+  crit_high.ogg     <- highUp                     (Digital Audio)
+  win_steel.ogg     <- jingles_STEEL00            (Music Jingles)
+  win_pizzi.ogg     <- jingles_PIZZI00            (Music Jingles)
+  win_nes.ogg       <- jingles_NES07              (Music Jingles)
+  win_power.ogg     <- powerUp4                   (Digital Audio)
+  join_confirm.ogg  <- confirmation_001           (Interface Sounds)
+  death_down.ogg    <- phaserDown2                (Digital Audio)
+  alarm.ogg         <- error_006                  (Interface Sounds)
+  totem_chime.ogg   <- pepSound1                  (Digital Audio)
+  level_up.ogg      <- powerUp9                   (Digital Audio)
+  coins.ogg         <- handleCoins                (RPG Audio)
+  slice.ogg         <- knifeSlice                 (RPG Audio)
+  page.ogg          <- bookFlip1                  (RPG Audio)
+  ui_click.ogg      <- click1                     (UI Audio)
+  ui_hover.ogg      <- rollover1                  (UI Audio)
+  ui_toggle_on.ogg  <- switch2                    (UI Audio)
+  ui_toggle_off.ogg <- switch3                    (UI Audio)
+  ui_open.ogg       <- open_001                   (Interface Sounds)
+  ui_close.ogg      <- close_001                  (Interface Sounds)
+  ui_select.ogg     <- select_003                 (Interface Sounds)
+  ui_scroll.ogg     <- scroll_002                 (Interface Sounds)
+  ui_tab.ogg        <- switch_002                 (Interface Sounds)
+  ui_notify.ogg     <- question_002               (Interface Sounds)
+
+Файлы не изменялись: это исходные .ogg, только переименованные под наши названия событий.

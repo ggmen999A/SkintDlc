@@ -14,6 +14,10 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 class AuraRotationProcessor {
+    private companion object {
+        const val LEGIT_RETARGET_DEG = 4.0f
+    }
+
     private var tickCounter: Int = 0
 
     private val strategies: Map<RotationMode, RotationStrategy> = mapOf(
@@ -22,6 +26,9 @@ class AuraRotationProcessor {
         RotationMode.GRIM to GrimRotation(),
         RotationMode.VULCAN to VulcanRotation(),
         RotationMode.MATRIX to MatrixRotation(),
+        RotationMode.INTAVE to IntaveRotation(),
+        RotationMode.FREEDON to FreedonRotation(),
+        RotationMode.NEURO to NeuroRotation(),
         RotationMode.SNAP to SnapRotation()
     )
 
@@ -45,15 +52,27 @@ class AuraRotationProcessor {
     ): Rotation {
         tickCounter++
 
-        val strategy = getStrategy(rotationMode)
         val currentRot = RotationManager.getServerRotation()
+        val aimPoint = calculateAimPoint(target, aimPointMode)
+        val idealRotation = RotationUtil.getRotationToVec(aimPoint).normalizeTo(currentRot)
+
+        if (rotationMode == RotationMode.LEGIT) {
+            if (!RotationManager.retargetPath(idealRotation, LEGIT_RETARGET_DEG)) {
+                RotationManager.submitPath(
+                    target = idealRotation,
+                    moveFix = moveFixMode,
+                    gcd = gcdEnabled,
+                    postPathHoldTicks = 2
+                )
+            }
+            return RotationManager.getServerRotation()
+        }
+
+        val strategy = getStrategy(rotationMode)
 
         if (!strategy.shouldUpdateRotation(shouldSnapNow)) {
             return currentRot
         }
-
-        val aimPoint = calculateAimPoint(target, aimPointMode)
-        val idealRotation = RotationUtil.getRotationToVec(aimPoint).normalizeTo(currentRot)
 
         val dYaw = Mth.wrapDegrees(idealRotation.yaw - currentRot.yaw)
         val dPitch = idealRotation.pitch - currentRot.pitch

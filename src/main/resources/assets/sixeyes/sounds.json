@@ -1,0 +1,136 @@
+{
+  "ui.press": {
+    "sounds": [
+      "sixeyes:ui/press"
+    ]
+  },
+  "ui.toggle_on": {
+    "sounds": [
+      "sixeyes:ui/toggle_on"
+    ]
+  },
+  "ui.toggle_off": {
+    "sounds": [
+      "sixeyes:ui/toggle_off"
+    ]
+  },
+  "ui.open": {
+    "sounds": [
+      "sixeyes:ui/open"
+    ]
+  },
+  "ui.close": {
+    "sounds": [
+      "sixeyes:ui/close"
+    ]
+  },
+  "ui.drag_start": {
+    "sounds": [
+      "sixeyes:ui/drag_start"
+    ]
+  },
+  "ui.drag_tick": {
+    "sounds": [
+      "sixeyes:ui/drag_tick"
+    ]
+  },
+  "ui.drag_end": {
+    "sounds": [
+      "sixeyes:ui/drag_end"
+    ]
+  },
+  "ui.slider": {
+    "sounds": [
+      "sixeyes:ui/slider"
+    ]
+  },
+  "ui.color": {
+    "sounds": [
+      "sixeyes:ui/color"
+    ]
+  },
+  "ui.scroll": {
+    "sounds": [
+      "sixeyes:ui/scroll"
+    ]
+  },
+  "ui.keybind": {
+    "sounds": [
+      "sixeyes:ui/keybind"
+    ]
+  },
+  "ui.gui_open": {
+    "sounds": [
+      "sixeyes:ui/gui_open"
+    ]
+  },
+  "ui.gui_close": {
+    "sounds": [
+      "sixeyes:ui/gui_close"
+    ]
+  },
+  "ui.module_on": {
+    "sounds": [
+      "sixeyes:ui/module_on"
+    ]
+  },
+  "emote_takel": {
+    "sounds": [
+      {
+        "name": "sixeyes:emote_takel",
+        "stream": true
+      }
+    ]
+  },
+  "emote_wiggle": {
+    "sounds": [
+      {
+        "name": "sixeyes:emote_wiggle",
+        "stream": true
+      }
+    ]
+  },
+  "emote_orange": {
+    "sounds": [
+      {
+        "name": "sixeyes:emote_orange",
+        "stream": true
+      }
+    ]
+  },
+  "action.hit": {
+    "sounds": [
+      "sixeyes:action/hit_0",
+      "sixeyes:action/hit_1",
+      "sixeyes:action/hit_2"
+    ]
+  },
+  "action.mine": {
+    "sounds": [
+      "sixeyes:action/mine_0",
+      "sixeyes:action/mine_1",
+      "sixeyes:action/mine_2"
+    ]
+  },
+  "action.break": {
+    "sounds": [
+      "sixeyes:action/break_0",
+      "sixeyes:action/break_1",
+      "sixeyes:action/break_2"
+    ]
+  },
+  "action.place": {
+    "sounds": [
+      "sixeyes:action/place_0",
+      "sixeyes:action/place_1",
+      "sixeyes:action/place_2"
+    ]
+  },
+  "action.eat": {
+    "sounds": [
+      "sixeyes:action/eat_0",
+      "sixeyes:action/eat_1",
+      "sixeyes:action/eat_2"
+    ]
+  }
+}

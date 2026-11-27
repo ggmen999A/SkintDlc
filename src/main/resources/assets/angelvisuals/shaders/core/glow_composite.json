@@ -1,0 +1,13 @@
+{
+    "vertex": "angelvisuals:blit",
+    "fragment": "angelvisuals:glow_composite",
+    "samplers": [
+        { "name": "DiffuseSampler" },
+        { "name": "MaskSampler" }
+    ],
+    "uniforms": [
+        { "name": "Strength", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Saturation", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Cut", "type": "float", "count": 1, "values": [ 0.0 ] }
+    ]
+}

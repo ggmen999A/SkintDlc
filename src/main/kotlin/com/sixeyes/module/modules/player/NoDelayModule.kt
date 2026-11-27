@@ -1,5 +1,6 @@
 package com.sixeyes.module.modules.player
 
+import com.sixeyes.client.extensions.SubCategory
 import com.sixeyes.client.extensions.PLAYER
 import com.sixeyes.client.extensions.mc
 import com.sixeyes.event.events.PlayerUpdateEvent
@@ -9,7 +10,8 @@ import sweetie.evaware.flora.api.Commando
 object NoDelayModule : Module(
     name = "NoDelay",
     category = PLAYER,
-    description = ""
+    description = "",
+    subCategory = SubCategory.PLAYER_ACTION
 ) {
     val jump by boolean("Jump", true, "")
     val place by boolean("Place", true, "")

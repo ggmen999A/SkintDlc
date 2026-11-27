@@ -24,7 +24,7 @@ public class GlProgram implements Bindable, Compilable, Closeable {
     public final String name;
     public final int id;
     public final HashSet<GlProgramSnippet> snippets;
-    private final HashMap<String, GlUniform> uniformsByName = new HashMap<>();
+    private final LinkedHashMap<String, GlUniform> uniformsByName = new LinkedHashMap<>();
     private final List<SamplerUniform> samplers = new ArrayList<>();
     public int samplersAmount = 0;
     public int buffersIndexAmount = 0;
@@ -33,7 +33,7 @@ public class GlProgram implements Bindable, Compilable, Closeable {
     public BufferUniform projMatUniform;
     public Matrix4fGlUniform modelViewUniform;
 
-    public GlProgram(String name, int id, HashSet<GlProgramSnippet> snippets, HashMap<String, UniformType<?>> uniforms) {
+    public GlProgram(String name, int id, HashSet<GlProgramSnippet> snippets, Map<String, UniformType<?>> uniforms) {
         this.name = name;
         this.id = id;
         this.snippets = snippets;

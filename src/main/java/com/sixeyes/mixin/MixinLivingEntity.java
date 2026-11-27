@@ -3,14 +3,22 @@ package com.sixeyes.mixin;
 import com.sixeyes.client.util.rotation.MoveFixMode;
 import com.sixeyes.client.util.rotation.Rotation;
 import com.sixeyes.client.util.rotation.RotationManager;
+import com.sixeyes.event.EventManager;
+import com.sixeyes.event.events.PlayerJumpEvent;
+import com.sixeyes.module.modules.render.NoRenderModule;
+import com.sixeyes.module.modules.render.ViewModelModule;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.component.SwingAnimation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public class MixinLivingEntity {
@@ -31,6 +39,13 @@ public class MixinLivingEntity {
             return RotationManager.INSTANCE.getMovementYaw(instance.getYRot());
         }
         return instance.getYRot();
+    }
+
+    @Inject(method = "jumpFromGround()V", at = @At("TAIL"))
+    private void onJumpFromGround(CallbackInfo ci) {
+        if ((Object) this == Minecraft.getInstance().player) {
+            EventManager.INSTANCE.post(PlayerJumpEvent.INSTANCE);
+        }
     }
 
     @Redirect(
@@ -54,4 +69,23 @@ public class MixinLivingEntity {
             this.yHeadRot = rot.getYaw();
         }
     }
+
+    @Inject(method = "getModifiedSwingDuration", at = @At("RETURN"), cancellable = true)
+    private void onGetModifiedSwingDuration(SwingAnimation swingAnimation, CallbackInfoReturnable<Integer> cir) {
+        if ((Object) this == Minecraft.getInstance().player && ViewModelModule.INSTANCE.isEnabled()) {
+            int baseDuration = cir.getReturnValueI();
+            int modified = ViewModelModule.INSTANCE.modifySwingDuration(baseDuration);
+            if (modified != baseDuration) {
+                cir.setReturnValue(modified);
+            }
+        }
+    }
+
+    @Inject(method = "hasEffect", at = @At("HEAD"), cancellable = true)
+    private void onHasEffect(Holder<MobEffect> holder, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this == Minecraft.getInstance().player && NoRenderModule.INSTANCE.shouldCancelEffect(holder)) {
+            cir.setReturnValue(false);
+        }
+    }
 }
+

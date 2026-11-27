@@ -30,10 +30,12 @@ class NumberSetting(
     }
 
     fun getFormattedValue(): String {
+        // The unit is appended after formatting, never inside the format string:
+        // a "%" unit (percent settings) would otherwise be parsed as a conversion.
         return if (precision <= 0) {
             "${value.toInt()}$unit"
         } else {
-            String.format(Locale.US, "%.${precision}f$unit", value)
+            String.format(Locale.US, "%.${precision}f", value) + unit
         }
     }
 

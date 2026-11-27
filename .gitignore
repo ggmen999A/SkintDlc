@@ -1,3 +1,6 @@
+# backups
+_backups/
+
 # gradle
 
 .gradle/
@@ -42,3 +45,8 @@ replay_*.log
 *.hprof
 *.jfr
 /logs
+
+# discord bot
+discord-bot/.env
+discord-bot/node_modules/
+discord-bot/state.json

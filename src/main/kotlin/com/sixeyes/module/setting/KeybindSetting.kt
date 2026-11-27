@@ -24,7 +24,23 @@ class KeybindSetting(
     }
 
     companion object {
+        const val MOUSE_OFFSET: Int = -100
+
+        fun isMouseButton(key: Int): Boolean = key <= MOUSE_OFFSET
+
+        fun encodeMouseButton(button: Int): Int = MOUSE_OFFSET - button
+
+        fun decodeMouseButton(key: Int): Int = MOUSE_OFFSET - key
+
         fun formatKey(key: Int): String {
+            if (isMouseButton(key)) {
+                return when (val button = decodeMouseButton(key)) {
+                    0 -> "LMB"
+                    1 -> "RMB"
+                    2 -> "MMB"
+                    else -> "MOUSE${button + 1}"
+                }
+            }
             if (key <= 0 || key == InputConstants.UNKNOWN.value) return "NONE"
             return when (key) {
                 InputConstants.KEY_RSHIFT -> "RSHIFT"
@@ -59,6 +75,15 @@ class KeybindSetting(
             val trimmed = input.trim().uppercase()
             if (trimmed.isEmpty() || trimmed == "NONE" || trimmed == "CLEAR" || trimmed == "0") {
                 return InputConstants.UNKNOWN.value
+            }
+            if (trimmed == "LMB") return encodeMouseButton(0)
+            if (trimmed == "RMB") return encodeMouseButton(1)
+            if (trimmed == "MMB") return encodeMouseButton(2)
+            if (trimmed.startsWith("MOUSE")) {
+                val num = trimmed.removePrefix("MOUSE").toIntOrNull()
+                if (num != null && num >= 1) {
+                    return encodeMouseButton(num - 1)
+                }
             }
             return when (trimmed) {
                 "RSHIFT", "RIGHT_SHIFT" -> InputConstants.KEY_RSHIFT

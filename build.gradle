@@ -2,6 +2,7 @@ plugins {
 	id 'fabric-loom' version "${loom_version}"
 	id 'maven-publish'
 	id "org.jetbrains.kotlin.jvm" version "2.4.21"
+    id "org.jetbrains.kotlin.plugin.lombok" version '2.4.21'
 }
 
 version = project.mod_version
@@ -23,6 +24,11 @@ loom {
 	accessWidenerPath = file("src/main/resources/sixeyes.accesswidener")
 }
 
+configurations {
+	shade
+	implementation.extendsFrom shade
+}
+
 dependencies {
 	// minecraft
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -34,10 +40,16 @@ dependencies {
 
 	// flora
 	implementation "com.github.evaware-dev:Flora:${project.flora_version}"
+	include "com.github.evaware-dev:Flora:${project.flora_version}"
+
+	// djl + pytorch
+	shade "ai.djl:api:0.32.0"
+	shade "ai.djl.pytorch:pytorch-engine:0.32.0"
 
 	// lombok
 	compileOnly "org.projectlombok:lombok:${project.lombok_version}"
 	annotationProcessor "org.projectlombok:lombok:${project.lombok_version}"
+    testImplementation 'org.jetbrains.kotlin:kotlin-test'
 }
 
 processResources {
@@ -68,9 +80,25 @@ java {
 jar {
 	inputs.property "archivesName", project.base.archivesName
 
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+	from {
+		configurations.shade.collect { it.isDirectory() ? it : zipTree(it) }
+	} {
+		exclude "META-INF/*.SF"
+		exclude "META-INF/*.DSA"
+		exclude "META-INF/*.RSA"
+		exclude "META-INF/INDEX.LIST"
+		exclude "META-INF/MANIFEST.MF"
+	}
+
 	from("LICENSE") {
 		rename { "${it}_${inputs.properties.archivesName}"}
 	}
+}
+
+tasks.test {
+	useJUnitPlatform()
 }
 
 publishing {

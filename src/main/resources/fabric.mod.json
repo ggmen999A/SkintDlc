@@ -3,8 +3,8 @@
 	"schemaVersion": 1,
 	"id": "sixeyes",
 	"version": "${version}",
-	"name": "SixEyes",
-	"description": "SixEyes Client Mod",
+	"name": "Skint Client",
+	"description": "Skint Client Mod",
 	"authors": [
 		"Angelwingsov, Reneko, Skawz"
 	],

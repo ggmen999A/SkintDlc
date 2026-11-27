@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants
 import com.sixeyes.client.gui.material.AnimFloat
 import com.sixeyes.client.gui.material.ClickGuiScreen
 import com.sixeyes.client.gui.material.M3Theme
+import com.sixeyes.client.ui.widget.UIColors
+import com.sixeyes.client.util.other.color.Color4b
 import com.sixeyes.client.util.render.RenderUtils
 import com.sixeyes.client.util.render.engine.controls.ClientRenderPipeline
 import com.sixeyes.client.util.render.font.Fonts
@@ -72,19 +74,43 @@ class KeybindComponent(private val keySetting: KeybindSetting) : SettingComponen
             pipeline = ClientRenderPipeline.WINDOW_TEXT
         )
 
-        val chipBg = if (isListening) palette.primaryContainer else palette.surfaceContainerHigh
-        val chipTextCol = if (isListening) palette.onPrimaryContainer else palette.primary
+        val retroNewYear = UIColors.isRetroNewYear
+        val chipBg = when {
+            isListening -> if (retroNewYear) UIColors.festiveRuby else palette.primaryContainer
+            retroNewYear -> Color4b(38, 42, 40, 240)
+            else -> palette.surfaceContainerHigh
+        }
+        val chipTextCol = when {
+            isListening -> Color4b.WHITE
+            retroNewYear -> UIColors.festiveGold
+            else -> palette.primary
+        }
 
-        RenderUtils.roundedRect(
-            matrix = matrix,
-            x = chipX,
-            y = chipY,
-            width = chipW,
-            height = chipH,
-            color = chipBg,
-            radius = 6f,
-            pipeline = ClientRenderPipeline.WINDOW_RECT
-        )
+        if (retroNewYear) {
+            RenderUtils.roundedRectWithBorder(
+                matrix = matrix,
+                x = chipX,
+                y = chipY,
+                width = chipW,
+                height = chipH,
+                color = chipBg,
+                radius = 5f,
+                borderWidth = 0.85f,
+                borderColor = if (isListening) UIColors.festiveGold else UIColors.festiveGold.with(a = 120),
+                pipeline = ClientRenderPipeline.WINDOW_RECT
+            )
+        } else {
+            RenderUtils.roundedRect(
+                matrix = matrix,
+                x = chipX,
+                y = chipY,
+                width = chipW,
+                height = chipH,
+                color = chipBg,
+                radius = 6f,
+                pipeline = ClientRenderPipeline.WINDOW_RECT
+            )
+        }
 
         Fonts.google_sans_medium.drawCenteredString(
             matrix = matrix,
@@ -100,14 +126,30 @@ class KeybindComponent(private val keySetting: KeybindSetting) : SettingComponen
         return height
     }
 
+    fun bindMouseButton(button: Int): Boolean {
+        if (!isListening || button < 1) return false
+        keySetting.set(KeybindSetting.encodeMouseButton(button))
+        isListening = false
+        return true
+    }
+
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if ((button == 0 || button == 2) && isHovered(mouseX, mouseY, x, y, width, height)) {
-            val nextListening = !isListening
-            ClickGuiScreen.clearAllListening()
-            isListening = nextListening
-            return true
-        } else if (isListening) {
+        if (isListening) {
+            if (button >= 1) {
+                return bindMouseButton(button)
+            }
+            if (button == 0 && isHovered(mouseX, mouseY, x, y, width, height)) {
+                isListening = false
+                return true
+            }
             isListening = false
+            return false
+        }
+
+        if (button == 0 && isHovered(mouseX, mouseY, x, y, width, height)) {
+            ClickGuiScreen.clearAllListening(exceptKeybind = this)
+            isListening = true
+            return true
         }
         return false
     }
